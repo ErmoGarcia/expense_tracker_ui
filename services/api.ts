@@ -1,0 +1,124 @@
+import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category } from '@/types/api';
+
+// Base API configuration - configurable via environment variable
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.1.131:8000';
+
+class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const url = `${API_BASE_URL}${endpoint}`;
+  
+  const config: RequestInit = {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+    ...options,
+  };
+
+  try {
+    const response = await fetch(url, config);
+    
+    if (!response.ok) {
+      throw new ApiError(response.status, `HTTP error! status: ${response.status}`);
+    }
+    
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    throw new Error(`Network error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+// Expense API functions
+export const expenseAPI = {
+  // Get all expenses with optional filters
+  async getExpenses(filters?: ExpenseFilters): Promise<ExpenseView[]> {
+    const queryParams = new URLSearchParams();
+    
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          queryParams.append(key, String(value));
+        }
+      });
+    }
+    
+    const queryString = queryParams.toString();
+    const endpoint = `/expenses/${queryString ? `?${queryString}` : ''}`;
+    
+    return apiRequest<ExpenseView[]>(endpoint);
+  },
+
+  // Get single expense by ID
+  async getExpense(expenseId: string): Promise<ExpenseView> {
+    return apiRequest<ExpenseView>(`/expenses/${expenseId}`);
+  },
+
+  // Create new expense
+  async createExpense(expense: ExpenseCreateRequest): Promise<ExpenseView> {
+    return apiRequest<ExpenseView>('/expenses/', {
+      method: 'POST',
+      body: JSON.stringify(expense),
+    });
+  },
+
+  // Update existing expense (full update)
+  async updateExpense(expenseId: string, expense: ExpenseUpdateRequest): Promise<ExpenseView> {
+    return apiRequest<ExpenseView>(`/expenses/${expenseId}`, {
+      method: 'PUT',
+      body: JSON.stringify(expense),
+    });
+  },
+
+  // Partially update expense
+  async patchExpense(expenseId: string, updates: Partial<ExpenseUpdateRequest>): Promise<ExpenseView> {
+    const queryParams = new URLSearchParams();
+    
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        queryParams.append(key, String(value));
+      }
+    });
+
+    return apiRequest<ExpenseView>(`/expenses/${expenseId}?${queryParams.toString()}`, {
+      method: 'PATCH',
+    });
+  },
+
+  // Delete expense
+  async deleteExpense(expenseId: string): Promise<void> {
+    return apiRequest<void>(`/expenses/${expenseId}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+// Category API functions
+export const categoryAPI = {
+  // Get all categories
+  async getCategories(userId?: string): Promise<Category[]> {
+    const queryString = userId ? `?user_id=${userId}` : '';
+    return apiRequest<Category[]>(`/categories/${queryString}`);
+  },
+
+  // Get single category by ID
+  async getCategory(categoryId: string): Promise<Category> {
+    return apiRequest<Category>(`/categories/${categoryId}`);
+  },
+
+  // Get category by name
+  async getCategoryByName(name: string): Promise<Category> {
+    return apiRequest<Category>(`/categories/by-name/${name}`);
+  },
+};
+
+export { ApiError };
