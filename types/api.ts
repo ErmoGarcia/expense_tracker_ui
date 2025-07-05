@@ -77,6 +77,7 @@ export interface ChatMessagesResponse {
 export interface SendMessageResponse {
   chat_id: string;
   messages: ChatMessage[];
+  artifacts: ChatArtifact[];
   new_responses: Array<{
     type: 'message' | 'artifact';
     content: string;
@@ -84,4 +85,23 @@ export interface SendMessageResponse {
     artifact_id?: string;
     created_at: string;
   }>;
+}
+
+export interface ChatArtifact {
+  artifact_id: string;
+  chat_id: string;
+  message_id: string;
+  created_at: string;
+  artifact_type: 'expense_draft';
+  content: string;
+  data: ExpenseDraftData;
+}
+
+export interface ExpenseDraftData {
+  amount: number;
+  description: string;
+  category_id?: string;
+  category_name?: string;
+  date: string;
+  confidence?: number;
 }

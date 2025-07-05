@@ -15,11 +15,12 @@ import { useFocusEffect, useNavigation } from 'expo-router';
 import { useHeaderHeight } from '@react-navigation/elements'
 import { StatusBar } from 'expo-status-bar';
 import { chatAPI } from '@/services/api';
-import { ChatMessage, CreateChatResponse } from '@/types/api';
+import { ChatMessage, CreateChatResponse, ChatArtifact } from '@/types/api';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
 interface ChatScreenMessage extends ChatMessage {
   isStreaming?: boolean;
@@ -79,10 +80,12 @@ export default function AssistantScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
   const navigation = useNavigation();
+  const router = useRouter();
   const headerHeight = useHeaderHeight();
   
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatScreenMessage[]>([]);
+  const [artifacts, setArtifacts] = useState<ChatArtifact[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -123,6 +126,7 @@ export default function AssistantScreen() {
       const response: CreateChatResponse = await chatAPI.createChat();
       setChatId(response.chat_id);
       setMessages([]);
+      setArtifacts([]);
     } catch (error) {
       console.error('Error creating chat:', error);
       Alert.alert('Error', 'Failed to create chat. Please try again.');
@@ -177,6 +181,10 @@ export default function AssistantScreen() {
       
       setMessages(formattedMessages);
       
+      // Update artifacts
+      setArtifacts(response.artifacts || []);
+      console.log('Artifacts:', response.artifacts);
+      
       // Scroll to bottom after messages are updated
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
@@ -192,9 +200,62 @@ export default function AssistantScreen() {
     }
   };
 
+  const getMessageArtifacts = (messageId: string): ChatArtifact[] => {
+    return artifacts.filter(artifact => artifact.message_id === messageId);
+  };
+
+  const handleArtifactPress = (artifact: ChatArtifact) => {
+    router.push({
+      pathname: '/artifact/[id]',
+      params: {
+        id: artifact.artifact_id,
+        artifact: JSON.stringify(artifact),
+      },
+    });
+  };
+
+  const renderArtifact = (artifact: ChatArtifact) => {
+    if (artifact.artifact_type === 'expense_draft') {
+      const expenseData = artifact.data;
+      return (
+        <TouchableOpacity
+          key={artifact.artifact_id}
+          style={[styles.artifactContainer, { backgroundColor: colors.card, borderColor: colors.border }]}
+          onPress={() => handleArtifactPress(artifact)}
+        >
+          <View style={styles.artifactHeader}>
+            <Ionicons name="receipt-outline" size={20} color={colors.tint} />
+            <Text style={[styles.artifactTitle, { color: colors.text }]}>
+              Expense Draft
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.tabIconDefault} />
+          </View>
+          <View style={styles.artifactContent}>
+            <Text style={[styles.artifactDescription, { color: colors.text }]}>
+              {expenseData.description}
+            </Text>
+            <View style={styles.artifactDetails}>
+              <Text style={[styles.artifactAmount, { color: colors.tint }]}>
+                {/* ${expenseData.amount.toFixed(2)} */}
+                ${expenseData.amount}
+              </Text>
+              {expenseData.category_name && (
+                <Text style={[styles.artifactCategory, { color: colors.tabIconDefault }]}>
+                  {expenseData.category_name}
+                </Text>
+              )}
+            </View>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+    return null;
+  };
+
   const renderMessage = ({ item }: { item: ChatScreenMessage }) => {
     const isUser = item.role === 'user';
     const isLoading = item.isStreaming && !item.content;
+    const messageArtifacts = getMessageArtifacts(item.message_id);
     
     return (
       <View style={[
@@ -219,6 +280,13 @@ export default function AssistantScreen() {
             </Text>
           )}
         </View>
+        
+        {/* Render artifacts below the message */}
+        {!isUser && !isLoading && messageArtifacts.length > 0 && (
+          <View style={styles.artifactsContainer}>
+            {messageArtifacts.map(artifact => renderArtifact(artifact))}
+          </View>
+        )}
       </View>
     );
   };
@@ -378,5 +446,49 @@ const styles = StyleSheet.create({
   },
   skeletonLineShort: {
     width: '60%',
+  },
+  artifactsContainer: {
+    marginTop: 8,
+    width: '80%', // Changed from maxWidth to width
+    alignSelf: 'flex-start',
+    // Removed flexGrow: 1 as it's not needed here
+  },
+  artifactContainer: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    width: '100%', // Ensure full width of parent
+  },
+  artifactHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  artifactTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
+    flex: 1,
+  },
+  artifactContent: {
+    gap: 6,
+  },
+  artifactDescription: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  artifactDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  artifactAmount: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  artifactCategory: {
+    fontSize: 12,
+    fontStyle: 'italic',
   },
 });
