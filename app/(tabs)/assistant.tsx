@@ -236,8 +236,7 @@ export default function AssistantScreen() {
             </Text>
             <View style={styles.artifactDetails}>
               <Text style={[styles.artifactAmount, { color: colors.tint }]}>
-                {/* ${expenseData.amount.toFixed(2)} */}
-                ${expenseData.amount}
+                ${expenseData.amount.toFixed(2)}
               </Text>
               {expenseData.category_name && (
                 <Text style={[styles.artifactCategory, { color: colors.tabIconDefault }]}>

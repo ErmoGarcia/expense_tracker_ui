@@ -27,13 +27,6 @@ export default function TabLayout() {
         }),
       }}>
       <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
         name="expenses"
         options={{
           title: 'Expenses',
@@ -44,20 +37,14 @@ export default function TabLayout() {
         name="assistant"
         options={{
           title: 'Assistant',
-          tabBarIcon: ({ color, focused }) => (
-            <View style={{
-              backgroundColor: focused ? Colors[colorScheme ?? 'light'].tint : 'transparent',
-              borderRadius: 20,
-              padding: 8,
-              marginBottom: 4,
-            }}>
-              <IconSymbol 
-                size={32} 
-                name="sparkles" 
-                color={focused ? Colors[colorScheme ?? 'light'].background : color} 
-              />
-            </View>
-          ),
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="sparkles" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
         }}
       />
     </Tabs>

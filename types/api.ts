@@ -105,3 +105,19 @@ export interface ExpenseDraftData {
   date: string;
   confidence?: number;
 }
+
+export interface ExpenseDraftApprovalResponse {
+  message: string;
+  draft: any;
+  expense: ExpenseView;
+}
+
+export interface ExpenseDraftRejectionResponse {
+  message: string;
+  draft: any;
+}
+
+export interface ExpenseDraftModificationResponse {
+  message: string;
+  draft: any;
+}

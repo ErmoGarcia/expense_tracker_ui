@@ -10,30 +10,35 @@ import {
   Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRouter, useNavigation } from 'expo-router';
+import { useRouter, useNavigation, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedView } from '@/components/ThemedView';
 import { ThemedText } from '@/components/ThemedText';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
-import { expenseAPI, categoryAPI } from '@/services/api';
+import { expenseAPI, categoryAPI, expenseDraftsAPI } from '@/services/api';
 import { Category, ExpenseCreateRequest } from '@/types/api';
 import { validateExpenseForm, formatDateForAPI, formatDate } from '@/utils/format';
 
 export default function CreateExpenseScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const params = useLocalSearchParams();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   
-  // Form fields
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [date, setDate] = useState(new Date());
+  // Check if this is a draft modification
+  const isDraftModification = params.isDraftModification === 'true';
+  const draftId = params.draftId as string;
+  
+  // Form fields - initialize with params if available
+  const [amount, setAmount] = useState(params.amount as string || '');
+  const [description, setDescription] = useState(params.description as string || '');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(params.category_id as string || null);
+  const [date, setDate] = useState(params.date ? new Date(params.date as string) : new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   
   // Form validation
@@ -43,7 +48,7 @@ export default function CreateExpenseScreen() {
     navigation.setOptions({
       headerTitle: () => (
         <ThemedText style={styles.headerTitle} type="title">
-          New Expense
+          {isDraftModification ? 'Modify Draft' : 'New Expense'}
         </ThemedText>
       ),
       headerLeft: () => (
@@ -100,23 +105,43 @@ export default function CreateExpenseScreen() {
     setLoading(true);
 
     try {
-      const expenseData: ExpenseCreateRequest = {
-        amount: parseFloat(amount),
-        description: description.trim(),
-        category_id: selectedCategoryId || undefined,
-        date: formatDateForAPI(date),
-      };
+      if (isDraftModification && draftId) {
+        // Modify existing draft
+        const draftData = {
+          amount: parseFloat(amount),
+          description: description.trim(),
+          category_id: selectedCategoryId || undefined,
+          date: formatDateForAPI(date),
+        };
 
-      await expenseAPI.createExpense(expenseData);
-      
-      Alert.alert(
-        'Success',
-        'Expense created successfully!',
-        [{ text: 'OK', onPress: () => router.back() }]
-      );
+        await expenseDraftsAPI.modifyDraft(draftId, draftData);
+        
+        Alert.alert(
+          'Success',
+          'Expense draft updated successfully!',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+      } else {
+        // Create new expense
+        const expenseData: ExpenseCreateRequest = {
+          amount: parseFloat(amount),
+          description: description.trim(),
+          category_id: selectedCategoryId || undefined,
+          date: formatDateForAPI(date),
+        };
+
+        await expenseAPI.createExpense(expenseData);
+        
+        Alert.alert(
+          'Success',
+          'Expense created successfully!',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+      }
     } catch (error) {
-      console.error('Error creating expense:', error);
-      Alert.alert('Error', 'Failed to create expense. Please try again.');
+      console.error('Error saving:', error);
+      const action = isDraftModification ? 'update draft' : 'create expense';
+      Alert.alert('Error', `Failed to ${action}. Please try again.`);
     } finally {
       setLoading(false);
     }

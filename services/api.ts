@@ -1,4 +1,4 @@
-import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category, CreateChatResponse, ChatMessagesResponse, SendMessageResponse } from '@/types/api';
+import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category, CreateChatResponse, ChatMessagesResponse, SendMessageResponse, ExpenseDraftApprovalResponse, ExpenseDraftRejectionResponse, ExpenseDraftModificationResponse, ExpenseDraftData } from '@/types/api';
 
 // Base API configuration - configurable via environment variable
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.1.131:8000';
@@ -145,7 +145,7 @@ export const chatAPI = {
   // Create a new chat
   async createChat(userId?: string): Promise<CreateChatResponse> {
     const requestBody = userId ? { user_id: userId } : {};
-    return apiRequest<CreateChatResponse>('/assistant/chat', {
+    return apiRequest<CreateChatResponse>('/assistant/chats', {
       method: 'POST',
       body: JSON.stringify(requestBody),
     });
@@ -153,7 +153,7 @@ export const chatAPI = {
 
   // Get chat messages
   async getChatMessages(chatId: string): Promise<ChatMessagesResponse> {
-    return apiRequest<ChatMessagesResponse>(`/assistant/chat/${chatId}`);
+    return apiRequest<ChatMessagesResponse>(`/assistant/chats/${chatId}/messages`);
   },
 
   // Send message to chat and get complete response
@@ -165,8 +165,48 @@ export const chatAPI = {
       queryParams.append('user_id', userId);
     }
 
-    return apiRequest<SendMessageResponse>(`/assistant/chat/${chatId}/message?${queryParams.toString()}`, {
+    return apiRequest<SendMessageResponse>(`/assistant/chats/${chatId}/messages?${queryParams.toString()}`, {
       method: 'POST',
+    });
+  },
+};
+
+// Expense Drafts API functions
+export const expenseDraftsAPI = {
+  // Approve an expense draft
+  async approveDraft(draftId: string, userId?: string): Promise<ExpenseDraftApprovalResponse> {
+    // The approval endpoint doesn't expect any body or query parameters
+    return apiRequest<ExpenseDraftApprovalResponse>(`/expense-drafts/${draftId}/approval`, {
+      method: 'POST',
+    });
+  },
+
+  // Reject an expense draft
+  async rejectDraft(draftId: string, reason: string, userId?: string): Promise<ExpenseDraftRejectionResponse> {
+    // The backend expects form data, not query parameters
+    const queryParams = new URLSearchParams();
+    queryParams.append('reason', reason);
+    if (userId) {
+      queryParams.append('user_id', userId);
+    }
+
+    const queryString = queryParams.toString();
+    return apiRequest<ExpenseDraftRejectionResponse>(`/expense-drafts/${draftId}/rejection?${queryString}`, {
+      method: 'POST',
+    });
+  },
+
+  // Modify an expense draft
+  async modifyDraft(draftId: string, updatedData: ExpenseDraftData): Promise<ExpenseDraftModificationResponse> {
+    return apiRequest<ExpenseDraftModificationResponse>(`/expense-drafts/${draftId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        amount: updatedData.amount,
+        description: updatedData.description,
+        category_id: updatedData.category_id,
+        date: updatedData.date,
+        confidence_score: updatedData.confidence || 0.0,
+      }),
     });
   },
 };

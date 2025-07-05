@@ -15,7 +15,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { ChatArtifact, ExpenseDraftData } from '@/types/api';
-import { expenseAPI } from '@/services/api';
+import { expenseDraftsAPI } from '@/services/api';
 import { formatDate, formatCurrency } from '@/utils/format';
 
 export default function ArtifactScreen() {
@@ -54,21 +54,16 @@ export default function ArtifactScreen() {
   const handleApprove = async () => {
     setIsLoading(true);
     try {
-      await expenseAPI.createExpense({
-        amount: expenseData.amount,
-        description: expenseData.description,
-        category_id: expenseData.category_id,
-        date: expenseData.date,
-      });
+      await expenseDraftsAPI.approveDraft(artifact.artifact_id);
       
       Alert.alert(
         'Success',
-        'Expense created successfully!',
+        'Expense draft approved and expense created successfully!',
         [{ text: 'OK', onPress: () => router.back() }]
       );
     } catch (error) {
-      console.error('Error creating expense:', error);
-      Alert.alert('Error', 'Failed to create expense. Please try again.');
+      console.error('Error approving expense draft:', error);
+      Alert.alert('Error', 'Failed to approve expense draft. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -77,20 +72,50 @@ export default function ArtifactScreen() {
   const handleReject = () => {
     Alert.alert(
       'Reject Draft',
-      'Are you sure you want to reject this expense draft?',
+      'Why are you rejecting this expense draft?',
       [
         { text: 'Cancel', style: 'cancel' },
         { 
-          text: 'Reject', 
-          style: 'destructive', 
-          onPress: () => router.back() 
+          text: 'Wrong Amount', 
+          onPress: () => rejectDraft('Wrong amount') 
+        },
+        { 
+          text: 'Wrong Category', 
+          onPress: () => rejectDraft('Wrong category') 
+        },
+        { 
+          text: 'Not an Expense', 
+          onPress: () => rejectDraft('Not an expense') 
+        },
+        { 
+          text: 'Other', 
+          onPress: () => rejectDraft('Other reason') 
         },
       ]
     );
   };
 
+  const rejectDraft = async (reason: string) => {
+    setIsLoading(true);
+    try {
+      await expenseDraftsAPI.rejectDraft(artifact.artifact_id, reason);
+      
+      Alert.alert(
+        'Draft Rejected',
+        'The expense draft has been rejected.',
+        [{ text: 'OK', onPress: () => router.back() }]
+      );
+    } catch (error) {
+      console.error('Error rejecting expense draft:', error);
+      Alert.alert('Error', 'Failed to reject expense draft. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleModify = () => {
     // Navigate to expense creation with pre-filled data
+    // TODO: In the future, we could implement inline editing and use expenseDraftsAPI.modifyDraft
     router.push({
       pathname: '/expenses/create',
       params: {
@@ -98,6 +123,8 @@ export default function ArtifactScreen() {
         description: expenseData.description,
         category_id: expenseData.category_id || '',
         date: expenseData.date,
+        isDraftModification: 'true',
+        draftId: artifact.artifact_id,
       }
     });
   };
