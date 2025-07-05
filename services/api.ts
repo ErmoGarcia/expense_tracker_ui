@@ -1,4 +1,4 @@
-import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category } from '@/types/api';
+import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category, CreateChatResponse, ChatMessagesResponse, SendMessageResponse } from '@/types/api';
 
 // Base API configuration - configurable via environment variable
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.1.131:8000';
@@ -137,6 +137,37 @@ export const categoryAPI = {
   // Get category by name
   async getCategoryByName(name: string): Promise<Category> {
     return apiRequest<Category>(`/categories/by-name/${name}`);
+  },
+};
+
+// Chat API functions
+export const chatAPI = {
+  // Create a new chat
+  async createChat(userId?: string): Promise<CreateChatResponse> {
+    const requestBody = userId ? { user_id: userId } : {};
+    return apiRequest<CreateChatResponse>('/assistant/chat', {
+      method: 'POST',
+      body: JSON.stringify(requestBody),
+    });
+  },
+
+  // Get chat messages
+  async getChatMessages(chatId: string): Promise<ChatMessagesResponse> {
+    return apiRequest<ChatMessagesResponse>(`/assistant/chat/${chatId}`);
+  },
+
+  // Send message to chat and get complete response
+  async sendMessage(chatId: string, userInput: string, userId?: string): Promise<SendMessageResponse> {
+    // Build URL with query parameters
+    const queryParams = new URLSearchParams();
+    queryParams.append('user_input', userInput);
+    if (userId) {
+      queryParams.append('user_id', userId);
+    }
+
+    return apiRequest<SendMessageResponse>(`/assistant/chat/${chatId}/message?${queryParams.toString()}`, {
+      method: 'POST',
+    });
   },
 };
 

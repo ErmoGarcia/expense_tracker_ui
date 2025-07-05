@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { HapticTab } from '@/components/HapticTab';
 import { IconSymbol } from '@/components/ui/IconSymbol';
@@ -38,6 +38,26 @@ export default function TabLayout() {
         options={{
           title: 'Expenses',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet.rectangle" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="assistant"
+        options={{
+          title: 'Assistant',
+          tabBarIcon: ({ color, focused }) => (
+            <View style={{
+              backgroundColor: focused ? Colors[colorScheme ?? 'light'].tint : 'transparent',
+              borderRadius: 20,
+              padding: 8,
+              marginBottom: 4,
+            }}>
+              <IconSymbol 
+                size={32} 
+                name="sparkles" 
+                color={focused ? Colors[colorScheme ?? 'light'].background : color} 
+              />
+            </View>
+          ),
         }}
       />
     </Tabs>

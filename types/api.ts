@@ -49,3 +49,39 @@ export interface ExpenseFilters {
   min_amount?: number;
   max_amount?: number;
 }
+
+export interface Chat {
+  chat_id: string;
+  created_at: string;
+  user_id?: string;
+}
+
+export interface ChatMessage {
+  message_id: string;
+  chat_id: string;
+  created_at: string;
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface CreateChatResponse {
+  chat_id: string;
+  message: string;
+}
+
+export interface ChatMessagesResponse {
+  chat_id: string;
+  messages: ChatMessage[];
+}
+
+export interface SendMessageResponse {
+  chat_id: string;
+  messages: ChatMessage[];
+  new_responses: Array<{
+    type: 'message' | 'artifact';
+    content: string;
+    message_id?: string;
+    artifact_id?: string;
+    created_at: string;
+  }>;
+}

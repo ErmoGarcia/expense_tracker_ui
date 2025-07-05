@@ -16,6 +16,7 @@ export const Colors = {
     tabIconSelected: tintColorLight,
     border: '#e0e0e0',
     destructive: '#dc3545',
+    card: '#f8f9fa',
   },
   dark: {
     text: '#ECEDEE',
@@ -26,5 +27,6 @@ export const Colors = {
     tabIconSelected: tintColorDark,
     border: '#404040',
     destructive: '#ff6b6b',
+    card: '#1f2021',
   },
 };
