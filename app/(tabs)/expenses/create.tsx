@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRouter } from 'expo-router';
+import { useRouter, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedView } from '@/components/ThemedView';
 import { ThemedText } from '@/components/ThemedText';
@@ -18,10 +18,11 @@ import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { expenseAPI, categoryAPI } from '@/services/api';
 import { Category, ExpenseCreateRequest } from '@/types/api';
-import { validateExpenseForm, getCurrentDate, formatDateForAPI, formatDate } from '@/utils/format';
+import { validateExpenseForm, formatDateForAPI, formatDate } from '@/utils/format';
 
 export default function CreateExpenseScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
 
@@ -37,6 +38,31 @@ export default function CreateExpenseScreen() {
   
   // Form validation
   const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => (
+        <ThemedText style={styles.headerTitle} type="title">
+          New Expense
+        </ThemedText>
+      ),
+      headerLeft: () => (
+        <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
+          <Ionicons name="close" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ),
+      headerRight: () => (
+        <TouchableOpacity 
+          onPress={handleSubmit} 
+          style={[styles.headerButton, { opacity: loading ? 0.5 : 1 }]}
+          disabled={loading}
+        >
+          <Ionicons name="checkmark" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ),
+    });
+  }, [loading, colors, navigation, amount, description, selectedCategoryId, date]);
+
 
   useEffect(() => {
     loadCategories();
@@ -117,21 +143,6 @@ export default function CreateExpenseScreen() {
         style={styles.container} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
-            <Ionicons name="close" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <ThemedText type="title" style={styles.headerTitle}>New Expense</ThemedText>
-          <TouchableOpacity 
-            onPress={handleSubmit} 
-            style={[styles.headerButton, { opacity: loading ? 0.5 : 1 }]}
-            disabled={loading}
-          >
-            <Ionicons name="checkmark" size={24} color={colors.text} />
-          </TouchableOpacity>
-        </View>
-
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
           <View style={styles.form}>
             {/* Error Messages */}

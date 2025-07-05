@@ -20,6 +20,7 @@ import { useColorScheme } from '@/hooks/useColorScheme';
 import { expenseAPI, categoryAPI } from '@/services/api';
 import { ExpenseView, Category, ExpenseFilters } from '@/types/api';
 import { formatDate, formatCurrency } from '@/utils/format';
+import { useFocusEffect } from '@react-navigation/native';
 
 export default function ExpensesTab() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function ExpensesTab() {
   const [endDate, setEndDate] = useState<Date | undefined>();
 
   // Setup header buttons
-  useLayoutEffect(() => {
+  useEffect(() => {
     const totalAmount = expenses.reduce((sum, expense) => sum + expense.amount, 0);
     
     navigation.setOptions({
@@ -116,6 +117,13 @@ export default function ExpensesTab() {
     loadData();
   }, [loadData]);
 
+  useFocusEffect(
+    useCallback(() => {
+      // Refresh data every time the screen comes into focus
+      loadData();
+    }, [loadData])
+  );
+
   const onRefresh = () => {
     setRefreshing(true);
     loadData();
@@ -153,8 +161,9 @@ export default function ExpensesTab() {
           onPress: async () => {
             try {
               await expenseAPI.deleteExpense(expenseId);
-              setExpenses(expenses.filter(expense => expense.id !== expenseId));
+              loadData();
             } catch (error) {
+              console.error('Error deleting expense:', error);
               Alert.alert('Error', 'Failed to delete expense');
             }
           },

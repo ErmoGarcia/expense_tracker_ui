@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedView } from '@/components/ThemedView';
 import { ThemedText } from '@/components/ThemedText';
@@ -23,6 +23,7 @@ import { validateExpenseForm, formatDateForAPI, formatDate } from '@/utils/forma
 
 export default function ExpenseDetailScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
@@ -43,6 +44,50 @@ export default function ExpenseDetailScreen() {
   // Form validation and state
   const [errors, setErrors] = useState<string[]>([]);
   const [hasChanges, setHasChanges] = useState(false);
+
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: () =>  (
+        <View>
+          <ThemedText type="title" style={styles.headerTitle}>
+            {isEditMode ? 'Edit Expense' : 'Expense Details'}
+          </ThemedText>
+        </View>
+      ),
+      headerRight: () => (
+        <View>
+          {isEditMode ? (
+            <View style={styles.editModeActions}>
+              <TouchableOpacity onPress={cancelEdit} style={styles.headerButton}>
+                <Ionicons name="close" size={24} color={colors.text} />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                onPress={saveChanges} 
+                style={[
+                  styles.headerButton, 
+                  { opacity: (saving || !hasChanges) ? 0.5 : 1 }
+                ]}
+                disabled={saving || !hasChanges}
+              >
+                <Ionicons name="checkmark" size={24} color={colors.tint} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity onPress={enableEditMode} style={styles.headerButton}>
+              <Ionicons name="create-outline" size={24} color={colors.tint} />
+            </TouchableOpacity>
+          )}
+        </View>
+      ),
+      headerLeft: () => (
+        <View>
+          <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
+          </TouchableOpacity>
+        </View>
+      ),
+    });
+  }, [isEditMode, hasChanges, saving, colors, navigation]);
 
   useEffect(() => {
     if (id) {
@@ -250,7 +295,7 @@ export default function ExpenseDetailScreen() {
             style={[styles.button, { backgroundColor: colors.tint }]}
             onPress={() => router.back()}
           >
-            <ThemedText style={styles.buttonText}>Go Back</ThemedText>
+            <ThemedText style={[styles.buttonText, { color: colors.background }]}>Go Back</ThemedText>
           </TouchableOpacity>
         </View>
       </ThemedView>
@@ -263,39 +308,6 @@ export default function ExpenseDetailScreen() {
         style={styles.container} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
-            <Ionicons name="arrow-back" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <ThemedText type="title" style={styles.headerTitle}>
-            {isEditMode ? 'Edit Expense' : 'Expense Details'}
-          </ThemedText>
-          {isEditMode ? (
-            <View style={styles.editModeActions}>
-              <TouchableOpacity onPress={cancelEdit} style={styles.headerButton}>
-                <ThemedText style={styles.cancelText}>Cancel</ThemedText>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                onPress={saveChanges} 
-                style={[
-                  styles.headerButton, 
-                  { opacity: (saving || !hasChanges) ? 0.5 : 1 }
-                ]}
-                disabled={saving || !hasChanges}
-              >
-                <ThemedText style={[styles.saveText, { color: colors.tint }]}>
-                  {saving ? 'Saving...' : 'Save'}
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity onPress={enableEditMode} style={styles.headerButton}>
-              <Ionicons name="create-outline" size={24} color={colors.tint} />
-            </TouchableOpacity>
-          )}
-        </View>
-
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
           <View style={styles.form}>
             {/* Error Messages - Only show in edit mode */}
@@ -487,8 +499,8 @@ export default function ExpenseDetailScreen() {
               onPress={handleSubmit}
               disabled={saving}
             >
-              <Ionicons name="checkmark" size={20} color="white" />
-              <ThemedText style={styles.updateButtonText}>
+              <Ionicons name="checkmark" size={20} color={colors.background} />
+              <ThemedText style={[styles.updateButtonText, { color: colors.background }]}>
                 {saving ? 'Updating...' : 'Update Expense'}
               </ThemedText>
             </TouchableOpacity>
@@ -541,8 +553,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   headerButton: {
-    padding: 8,
-    minWidth: 60,
     alignItems: 'center',
   },
   headerTitle: {
@@ -684,12 +694,12 @@ const styles = StyleSheet.create({
   editModeActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 24,
+    marginRight: 12
   },
   cancelText: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#666',
   },
   readOnlyField: {
     padding: 12,

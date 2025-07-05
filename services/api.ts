@@ -28,11 +28,30 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
       throw new ApiError(response.status, `HTTP error! status: ${response.status}`);
     }
     
-    const data = await response.json();
+    // Check if response has content before trying to parse JSON
+    const contentType = response.headers.get('content-type');
+    const contentLength = response.headers.get('content-length');
+    
+    // If no content or content-length is 0, return undefined
+    if (contentLength === '0' || !contentType?.includes('application/json')) {
+      return undefined as T;
+    }
+    
+    // Try to get text first to check if it's empty
+    const text = await response.text();
+    if (!text) {
+      return undefined as T;
+    }
+    
+    // Parse the JSON
+    const data = JSON.parse(text);
     return data;
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
+    }
+    if (error instanceof SyntaxError) {
+      throw new Error(`Invalid JSON response: ${error.message}`);
     }
     throw new Error(`Network error: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
