@@ -69,11 +69,6 @@ export interface CreateChatResponse {
   message: string;
 }
 
-export interface ChatMessagesResponse {
-  chat_id: string;
-  messages: ChatMessage[];
-}
-
 export interface SendMessageResponse {
   chat_id: string;
   messages: ChatMessage[];

@@ -10,12 +10,13 @@ import {
   StyleSheet,
   Alert,
   Animated,
+  Modal,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useHeaderHeight } from '@react-navigation/elements'
 import { StatusBar } from 'expo-status-bar';
 import { chatAPI } from '@/services/api';
-import { ChatMessage, CreateChatResponse, ChatArtifact } from '@/types/api';
+import { ChatMessage, CreateChatResponse, ChatArtifact, Chat } from '@/types/api';
 import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { IconSymbol } from '@/components/ui/IconSymbol';
@@ -83,9 +84,11 @@ export default function AssistantScreen() {
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   
-  const [chatId, setChatId] = useState<string | null>(null);
+  const [currentChat, setCurrentChat] = useState<Chat | null>(null);
+  const [chats, setChats] = useState<Chat[]>([]);
   const [messages, setMessages] = useState<ChatScreenMessage[]>([]);
   const [artifacts, setArtifacts] = useState<ChatArtifact[]>([]);
+  const [sidebarVisible, setSidebarVisible] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -106,72 +109,184 @@ export default function AssistantScreen() {
         fontWeight: '600',
         fontSize: 20,
       },
+      headerLeft: () => (
+        <TouchableOpacity onPress={() => setSidebarVisible(true)} style={styles.headerButton}>
+          <Ionicons name="menu" size={24} color={colors.text} />
+        </TouchableOpacity>
+      ),
     });
   }, [navigation, colors]);
 
-  // Create chat when screen focuses
-  useFocusEffect(
-    React.useCallback(() => {
-      createNewChat();
-      
-      return () => {
-        // Cleanup on blur - no need for abort controller with simple API
-      };
-    }, [])
-  );
+  // Load chats on component mount
+  useEffect(() => {
+    const loadChatsOnMount = async () => {
+      try {
+        setIsLoading(true);
+        console.log('🔄 Loading chats on mount...');
+        
+        const userChats = await chatAPI.getAllChats();
+        console.log('📋 Loaded chats count:', userChats.length);
+        console.log('📋 Chat IDs:', userChats.map(c => c.chat_id));
+        setChats(userChats);
+
+        if (userChats.length > 0) {
+          // Select the latest chat (first in the list) 
+          const latestChat = userChats[0];
+          console.log('✅ Selecting latest chat:', latestChat.chat_id);
+          setCurrentChat(latestChat);
+          await loadChatMessages(latestChat.chat_id);
+        } else {
+          // No chats exist - currentChat remains null until user sends message
+          console.log('� No existing chats found, currentChat will remain null');
+          setCurrentChat(null);
+          setMessages([]);
+          setArtifacts([]);
+        }
+      } catch (error) {
+        console.error('❌ Error loading chats on mount:', error);
+        Alert.alert('Error', 'Failed to load chats. Please try again.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadChatsOnMount();
+  }, []); // Empty dependency array - only run on mount
+
+  const selectChat = async (chat: Chat) => {
+    if (chat.chat_id === currentChat?.chat_id) {
+      console.log('✅ Chat already selected, skipping:', chat.chat_id);
+      return; // Already selected
+    }
+    
+    console.log('🔄 Selecting chat:', chat.chat_id);
+    setCurrentChat(chat);
+    setSidebarVisible(false);
+    await loadChatMessages(chat.chat_id);
+  };
+
+  const loadChatMessages = async (chatId: string) => {
+    try {
+      const messages = await chatAPI.getChatMessages(chatId);
+      const formattedMessages: ChatScreenMessage[] = messages.map(msg => ({
+        ...msg,
+        isStreaming: false,
+      }));
+      setMessages(formattedMessages);
+      // Note: We'll need to fetch artifacts separately or modify the API to include them
+      setArtifacts([]); // For now, reset artifacts when loading existing chat
+    } catch (error) {
+      console.error('Error loading chat messages:', error);
+      Alert.alert('Error', 'Failed to load chat messages.');
+    }
+  };
 
   const createNewChat = async () => {
     try {
       setIsLoading(true);
+      console.log('🆕 Creating new chat...');
       const response: CreateChatResponse = await chatAPI.createChat();
-      setChatId(response.chat_id);
+      console.log('✅ New chat created with ID:', response.chat_id);
+      
+      // Create the new chat object
+      const newChat: Chat = {
+        chat_id: response.chat_id,
+        created_at: new Date().toISOString(),
+        user_id: undefined, // Will be set by backend if needed
+      };
+      
+      console.log('🔄 Setting current chat to:', newChat.chat_id);
+      // Update state
+      setCurrentChat(newChat);
       setMessages([]);
       setArtifacts([]);
+      
+      // Refresh chat list to include the new chat
+      console.log('🔄 Refreshing chat list...');
+      await refreshChatList();
+      console.log('✅ New chat creation complete');
     } catch (error) {
-      console.error('Error creating chat:', error);
+      console.error('❌ Error creating chat:', error);
       Alert.alert('Error', 'Failed to create chat. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const refreshChatList = async () => {
+    try {
+      console.log('🔄 Refreshing chat list...');
+      const updatedChats = await chatAPI.getAllChats();
+      console.log('📋 Updated chats count:', updatedChats.length);
+      console.log('📋 Updated chat IDs:', updatedChats.map(c => c.chat_id));
+      setChats(updatedChats);
+    } catch (error) {
+      console.error('❌ Error refreshing chat list:', error);
+    }
+  };
+
+  const handleNewChat = async () => {
+    setSidebarVisible(false);
+    await createNewChat();
+  };
+
   const sendMessage = async () => {
-    if (!inputText.trim() || !chatId || isSending) return;
+    if (!inputText.trim() || isSending) return;
 
     const messageToSend = inputText.trim();
-    const userMessage: ChatScreenMessage = {
-      message_id: `temp-user-${Date.now()}`,
-      chat_id: chatId,
-      created_at: new Date().toISOString(),
-      role: 'user',
-      content: messageToSend,
-      isStreaming: false,
-    };
-
-    // Immediately add user message to show responsiveness
-    setMessages(prev => [...prev, userMessage]);
-    setInputText('');
     setIsSending(true);
-
-    // Add skeleton assistant message
-    const skeletonMessage: ChatScreenMessage = {
-      message_id: `temp-assistant-${Date.now()}`,
-      chat_id: chatId,
-      created_at: new Date().toISOString(),
-      role: 'assistant',
-      content: '',
-      isStreaming: true, // Use this to show skeleton
-    };
-    
-    setMessages(prev => [...prev, skeletonMessage]);
-
-    // Scroll to bottom to show new messages
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    setInputText('');
 
     try {
-      const response = await chatAPI.sendMessage(chatId, messageToSend);
+      // If no current chat exists, create one first
+      let chatToUse = currentChat;
+      if (!chatToUse) {
+        console.log('🆕 No current chat, creating new chat before sending message...');
+        const response = await chatAPI.createChat();
+        
+        chatToUse = {
+          chat_id: response.chat_id,
+          created_at: new Date().toISOString(),
+          user_id: undefined,
+        };
+        
+        setCurrentChat(chatToUse);
+        console.log('✅ Created new chat:', chatToUse.chat_id);
+        
+        // Refresh chat list to include the new chat
+        await refreshChatList();
+      }
+
+      const userMessage: ChatScreenMessage = {
+        message_id: `temp-user-${Date.now()}`,
+        chat_id: chatToUse.chat_id,
+        created_at: new Date().toISOString(),
+        role: 'user',
+        content: messageToSend,
+        isStreaming: false,
+      };
+
+      // Immediately add user message to show responsiveness
+      setMessages(prev => [...prev, userMessage]);
+
+      // Add skeleton assistant message
+      const skeletonMessage: ChatScreenMessage = {
+        message_id: `temp-assistant-${Date.now()}`,
+        chat_id: chatToUse.chat_id,
+        created_at: new Date().toISOString(),
+        role: 'assistant',
+        content: '',
+        isStreaming: true, // Use this to show skeleton
+      };
+      
+      setMessages(prev => [...prev, skeletonMessage]);
+
+      // Scroll to bottom to show new messages
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+
+      const response = await chatAPI.sendMessage(chatToUse.chat_id, messageToSend);
       
       // Update messages with the complete conversation from the response
       const formattedMessages: ChatScreenMessage[] = response.messages.map(msg => ({
@@ -183,7 +298,6 @@ export default function AssistantScreen() {
       
       // Update artifacts
       setArtifacts(response.artifacts || []);
-      console.log('Artifacts:', response.artifacts);
       
       // Scroll to bottom after messages are updated
       setTimeout(() => {
@@ -191,9 +305,9 @@ export default function AssistantScreen() {
       }, 100);
       
     } catch (error) {
-      console.error('Error sending message:', error);
+      console.error('❌ Error sending message:', error);
       // Remove skeleton message on error and keep user message
-      setMessages(prev => prev.filter(msg => msg.message_id !== skeletonMessage.message_id));
+      setMessages(prev => prev.filter(msg => msg.isStreaming));
       Alert.alert('Error', 'Failed to send message. Please try again.');
     } finally {
       setIsSending(false);
@@ -290,11 +404,81 @@ export default function AssistantScreen() {
     );
   };
 
+  const renderChatItem = ({ item }: { item: Chat }) => {
+    const isSelected = item.chat_id === currentChat?.chat_id;
+    const chatDate = new Date(item.created_at);
+    
+    return (
+      <TouchableOpacity
+        style={[
+          styles.chatItem,
+          { 
+            backgroundColor: isSelected ? colors.tint + '20' : 'transparent',
+            borderLeftColor: isSelected ? colors.tint : 'transparent',
+          }
+        ]}
+        onPress={() => selectChat(item)}
+      >
+        <View style={styles.chatItemContent}>
+          <Text style={[styles.chatItemTitle, { color: colors.text }]}>
+            Chat {chatDate.toLocaleDateString()}
+          </Text>
+          <Text style={[styles.chatItemDate, { color: colors.tabIconDefault }]}>
+            {chatDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderSidebar = () => (
+    <Modal
+      animationType="slide"
+      transparent={true}
+      visible={sidebarVisible}
+      onRequestClose={() => setSidebarVisible(false)}
+    >
+      <View style={styles.sidebarOverlay}>
+        <View style={[styles.sidebar, { backgroundColor: colors.background }]}>
+          <View style={[styles.sidebarHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.sidebarTitle, { color: colors.text }]}>Chats</Text>
+            <TouchableOpacity 
+              onPress={handleNewChat} 
+              style={[styles.newChatButton, { backgroundColor: colors.card }]}
+            >
+              <Ionicons name="add" size={24} color={colors.tint} />
+            </TouchableOpacity>
+          </View>
+          
+          <FlatList
+            data={chats}
+            keyExtractor={(item) => item.chat_id}
+            renderItem={renderChatItem}
+            style={styles.chatList}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={styles.emptyChatList}>
+                <Text style={[styles.emptyChatText, { color: colors.tabIconDefault }]}>
+                  No chats yet
+                </Text>
+              </View>
+            }
+          />
+        </View>
+        
+        <TouchableOpacity 
+          style={styles.sidebarBackdrop} 
+          onPress={() => setSidebarVisible(false)}
+        />
+      </View>
+    </Modal>
+  );
+
   if (isLoading) {
     return (
       <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-        <Text style={{ color: colors.text }}>Creating new chat...</Text>
+        <Text style={{ color: colors.text }}>Loading chat...</Text>
       </View>
     );
   }
@@ -359,6 +543,8 @@ export default function AssistantScreen() {
           />
         </TouchableOpacity>
       </View>
+
+      {renderSidebar()}
     </KeyboardAvoidingView>
   );
 }
@@ -489,5 +675,72 @@ const styles = StyleSheet.create({
   artifactCategory: {
     fontSize: 12,
     fontStyle: 'italic',
+  },
+  sidebarOverlay: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  sidebarBackdrop: {
+    flex: 1,
+  },
+  sidebar: {
+    width: '80%',
+    maxWidth: 300,
+    height: '100%',
+    paddingTop: 60, // Account for status bar
+  },
+  sidebarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+  },
+  sidebarTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  newChatButton: {
+    padding: 8,
+    borderRadius: 24,
+  },
+  chatList: {
+    flexGrow: 1,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  chatItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  chatItemContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  chatItemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  chatItemDate: {
+    fontSize: 14,
+    fontWeight: '400',
+  },
+  emptyChatList: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyChatText: {
+    fontSize: 16,
+  },
+  headerButton: {
+    padding: 8,
+    marginLeft: 8,
   },
 });

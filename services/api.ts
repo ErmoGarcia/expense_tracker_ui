@@ -1,7 +1,7 @@
-import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category, CreateChatResponse, ChatMessagesResponse, SendMessageResponse, ExpenseDraftApprovalResponse, ExpenseDraftRejectionResponse, ExpenseDraftModificationResponse, ExpenseDraftData } from '@/types/api';
+import { ExpenseView, ExpenseCreateRequest, ExpenseUpdateRequest, ExpenseFilters, Category, CreateChatResponse, SendMessageResponse, ExpenseDraftApprovalResponse, ExpenseDraftRejectionResponse, ExpenseDraftModificationResponse, ExpenseDraftData, Chat, ChatMessage } from '@/types/api';
 
 // Base API configuration - configurable via environment variable
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.1.131:8000';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.0.33:8000';
 
 class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -12,6 +12,7 @@ class ApiError extends Error {
 
 async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
+  console.log(`API Request: ${API_BASE_URL}`, options);
   
   const config: RequestInit = {
     headers: {
@@ -142,6 +143,26 @@ export const categoryAPI = {
 
 // Chat API functions
 export const chatAPI = {
+  // Get all chats for a user
+  async getAllChats(userId?: string): Promise<Chat[]> {
+    const queryParams = new URLSearchParams();
+    if (userId) {
+      queryParams.append('user_id', userId);
+    }
+
+    return apiRequest<Chat[]>(`/assistant/chats?${queryParams.toString()}`);
+  },
+
+  // Get latest chat for a user
+  async getLatestChat(userId?: string): Promise<Chat> {
+    const queryParams = new URLSearchParams();
+    if (userId) {
+      queryParams.append('user_id', userId);
+    }
+
+    return apiRequest<Chat>(`/assistant/chats/latest?${queryParams.toString()}`);
+  },
+
   // Create a new chat
   async createChat(userId?: string): Promise<CreateChatResponse> {
     const requestBody = userId ? { user_id: userId } : {};
@@ -152,8 +173,8 @@ export const chatAPI = {
   },
 
   // Get chat messages
-  async getChatMessages(chatId: string): Promise<ChatMessagesResponse> {
-    return apiRequest<ChatMessagesResponse>(`/assistant/chats/${chatId}/messages`);
+  async getChatMessages(chatId: string): Promise<ChatMessage[]> {
+    return apiRequest<ChatMessage[]>(`/assistant/chats/${chatId}/messages`);
   },
 
   // Send message to chat and get complete response
